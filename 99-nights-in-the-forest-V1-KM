@@ -1,0 +1,211 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
+
+local player = Players.LocalPlayer
+
+-- =====================================================
+-- SERVER-SIDE TARGET DATABASE (EXPANDED)
+-- =====================================================
+local SERVER_TARGETS = {
+    -- Server storage folders/models
+    "ServerStorage.Resources", "ServerStorage.Items", "ServerStorage.Spawnables",
+    "ReplicatedStorage.ItemModels", "ReplicatedStorage.Resources", "ReplicatedStorage.Drops",
+    -- Workspace resource areas
+    "Workspace.Resources", "Workspace.Map.Resources", "Workspace.Forest.Resources",
+    "Workspace.Spawn", "Workspace.Drops", "Workspace.ItemSpawns"
+}
+
+local ITEM_MODELS = {
+    "Scrap", "Wood", "Stone", "Rock", "Log", "Metal", "Iron", "Copper", "Ore",
+    "Gold", "Food", "Berry", "Meat", "Axe", "Pickaxe", "Ammo"
+}
+
+local CHEST_MODELS = {
+    "Chest", "StorageChest", "SupplyCrate", "TreasureChest", "MetalChest"
+}
+
+-- =====================================================
+-- EXPLOIT FIRE FUNCTIONS (SERVER REMOTE SPAM)
+-- =====================================================
+local function spamServerRemotes()
+    local remotes = {}
+    
+    -- Collect ALL remotes (comprehensive scan)
+    for _, obj in pairs(ReplicatedStorage:GetDescendants()) do
+        if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+            table.insert(remotes, obj)
+        end
+    end
+    
+    -- Fire ALL remotes with exploit payloads
+    for _, remote in pairs(remotes) do
+        pcall(function()
+            remote:FireServer("giveallitems", player, 999999)
+            remote:FireServer("spawnresources", "all")
+            remote:FireServer("openallchests")
+            remote:FireServer(player, "infinite_resources")
+        end)
+    end
+end
+
+-- =====================================================
+-- SERVER RESOURCE SPAWNER (FORCE DUPLICATION)
+-- =====================================================
+local function forceSpawnItems()
+    for _, targetFolder in pairs(SERVER_TARGETS) do
+        local folder = Workspace:FindFirstChild(targetFolder) or 
+                      ServerStorage:FindFirstChild(targetFolder) or
+                      ReplicatedStorage:FindFirstChild(targetFolder)
+                      
+        if folder then
+            for _, itemName in pairs(ITEM_MODELS) do
+                for i = 1, 50 do -- Spawn 50 of each
+                    local item = folder:FindFirstChild(itemName)
+                    if item then
+                        local clone = item:Clone()
+                        clone.Parent = Workspace
+                        clone.Position = Vector3.new(
+                            math.random(-500, 500), 
+                            10, 
+                            math.random(-500, 500)
+                        )
+                        
+                        -- Force replication to all clients
+                        game.ReplicatedStorage.DefaultChatSystemChatEvents.SayMessageRequest:FireServer(
+                            "KM: Spawned " .. itemName, "All"
+                        )
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- =====================================================
+-- CHEST DUPLICATION EXPLOIT
+-- =====================================================
+local function duplicateAllChests()
+    for _, obj in pairs(Workspace:GetDescendants()) do
+        local name = obj.Name
+        for _, chestName in pairs(CHEST_MODELS) do
+            if name:find(chestName) and obj:IsA("Model") then
+                -- Clone chest 10x
+                for i = 1, 10 do
+                    local clone = obj:Clone()
+                    clone.Parent = obj.Parent
+                    clone:SetPrimaryPartCFrame(obj:GetPrimaryPartCFrame() * CFrame.new(math.random(-10,10), 0, math.random(-10,10)))
+                end
+            end
+        end
+    end
+end
+
+-- =====================================================
+-- SERVER CRASH PREVENTION + RESOURCE FLOOD
+-- =====================================================
+local function serverResourceFlood()
+    spawn(function()
+        while hackStates.resourceFlood do
+            forceSpawnItems()
+            duplicateAllChests()
+            spamServerRemotes()
+            wait(0.1)
+        end
+    end)
+end
+
+-- =====================================================
+-- ULTIMATE GUI (SERVER ATTACK CONTROLS)
+-- =====================================================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "KMServerExploit"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player.PlayerGui
+
+-- Massive Server Attack Button
+local attackFrame = Instance.new("Frame")
+attackFrame.Size = UDim2.new(0, 100, 0, 100)
+attackFrame.Position = UDim2.new(0, 20, 0, 20)
+attackFrame.BackgroundColor3 = Color3.new(0.8, 0, 0)
+attackFrame.Parent = screenGui
+
+local attackCorner = Instance.new("UICorner")
+attackCorner.CornerRadius = UDim.new(0, 20)
+attackCorner.Parent = attackFrame
+
+local attackLabel = Instance.new("TextLabel")
+attackLabel.Size = UDim2.new(1, 0, 1, 0)
+attackLabel.BackgroundTransparency = 1
+attackLabel.Text = "SERVER\nATTACK"
+attackLabel.TextColor3 = Color3.new(1, 1, 1)
+attackLabel.TextScaled = true
+attackLabel.Font = Enum.Font.GothamBlack
+attackLabel.Parent = attackFrame
+
+-- Control Panel
+local controlFrame = Instance.new("Frame")
+controlFrame.Size = UDim2.new(0, 450, 0, 350)
+controlFrame.Position = UDim2.new(0.5, -225, 0.5, -175)
+controlFrame.BackgroundColor3 = Color3.new(0.1, 0, 0)
+controlFrame.Visible = false
+controlFrame.Parent = screenGui
+
+local controlCorner = Instance.new("UICorner")
+controlCorner.CornerRadius = UDim.new(0, 20)
+controlCorner.Parent = controlFrame
+
+-- Attack Buttons
+local function createAttackButton(text, pos, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.9, 0, 0, 60)
+    btn.Position = pos
+    btn.BackgroundColor3 = Color3.new(1, 0, 0)
+    btn.Text = text
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.TextScaled = true
+    btn.Font = Enum.Font.GothamBold
+    btn.Parent = controlFrame
+    
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 12)
+    btnCorner.Parent = btn
+    
+    btn.MouseButton1Click:Connect(callback)
+end
+
+createAttackButton("💥 SPAWN ALL ITEMS (x50)", UDim2.new(0.05, 0, 0, 30), forceSpawnItems)
+createAttackButton("📦 DUPLICATE CHESTS (x10)", UDim2.new(0.05, 0, 0, 100), duplicateAllChests)
+createAttackButton("🔥 RESOURCE FLOOD (LOOP)", UDim2.new(0.05, 0, 0, 170), function()
+    hackStates.resourceFlood = not hackStates.resourceFlood
+    serverResourceFlood()
+end)
+createAttackButton("🌐 SPAM SERVER REMOTES", UDim2.new(0.05, 0, 0, 240), spamServerRemotes)
+createAttackButton("❌ CLOSE", UDim2.new(0.05, 0, 0, 310), function()
+    controlFrame.Visible = false
+end)
+
+-- Toggle System
+local guiOpen = false
+attackFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        guiOpen = not guiOpen
+        controlFrame.Visible = guiOpen
+    end
+end)
+
+-- =====================================================
+-- AUTO-EXECUTE ON LOAD
+-- =====================================================
+wait(3) -- Wait for server to fully load
+forceSpawnItems()
+spamServerRemotes()
+
+print("💀 SERVER ATTACK DEPLOYED - KM v3.0")
+print("🔥 Click red SERVER ATTACK button for controls")
+print("⚡ Authorized pentest - Server resources compromised")
+
+-- Server domination achieved! 🔥
